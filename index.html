@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>漫画转PDF工具 - 智能排序版</title>
+    <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+    <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Comic+Neue:wght@400;700&display=swap');
+        :root {
+            --bg-light: #f9fafb;
+            --bg-dark: #0f172a;
+            --card-bg-light: rgba(255, 255, 255, 0.92);
+            --card-bg-dark: rgba(30, 41, 59, 0.92);
+            --text-light: #1e293b;
+            --text-dark: #e2e8f0;
+            --text-muted-light: #64748b;
+            --text-muted-dark: #94a3b8;
+            --border-light: #e2e8f0;
+            --border-dark: #334155;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --comic: #f97316;
+            --comic-hover: #ea580c;
+            --comic-secondary: #3b82f6;
+            --comic-secondary-hover: #2563eb;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+        }
+
+        html[data-theme='dark'] {
+            color-scheme: dark;
+        }
+
+        body {
+            font-family: 'Inter', 'Comic Neue', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            background-color: var(--bg-light);
+            color: var(--text-light);
+            transition: background-color 0.3s ease, color 0.3s ease;
+            min-height: 100vh;
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%239C92AC' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        html[data-theme='dark'] body {
+            background-color: var(--bg-dark);
+            color: var(--text-dark);
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%239C92AC' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+        
+        .comic-font {
+            font-family: 'Comic Neue', cursive;
+        }
+        
+        .app-container { max-width: 1400px; margin: 0 auto; }
+        
+        .glass-card {
+            background-color: var(--card-bg-light);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+            border: 1px solid var(--border-light);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        html[data-theme='dark'] .glass-card {
+            background-color: var(--card-bg-dark);
+            border-color: var(--border-dark);
+        }
+
+        .main-button {
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(50, 50, 93, 0.11), 0 1px 3px rgba(0, 0, 0, 0.08);
+            background: var(--primary);
+        }
+        
+        .main-button:hover:not(:disabled) {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 7px 14px rgba(50, 50, 93, 0.2), 0 3px 6px rgba(0, 0, 0, 0.15);
+        }
+        
+        .comic-button {
+            background: var(--comic);
+        }
+        
+        .comic-button:hover:not(:disabled) {
+            background: var(--comic-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 7px 14px rgba(249, 115, 22, 0.2), 0 3px 6px rgba(249, 115, 22, 0.15);
+        }
+        
+        .comic-secondary-button {
+            background: var(--comic-secondary);
+        }
+        
+        .comic-secondary-button:hover:not(:disabled) {
+            background: var(--comic-secondary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 7px 14px rgba(59, 130, 246, 0.2), 0 3px 6px rgba(59, 130, 246, 0.15);
+        }
+
+        .main-button:disabled, .comic-button:disabled, .comic-secondary-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .upload-zone {
+            border: 2px dashed var(--border-light);
+            transition: all 0.3s ease;
+            background-color: rgba(248, 250, 255, 0.1);
+        }
+        html[data-theme='dark'] .upload-zone {
+            background-color: rgba(30, 41, 59, 0.2);
+            border-color: var(--border-dark);
+        }
+        .upload-zone.dragover {
+            border-color: var(--primary);
+            background-color: rgba(99, 102, 241, 0.1);
+            transform: scale(1.02);
+        }
+        
+        .image-preview-item {
+            position: relative;
+            overflow: hidden;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+            border: 1px solid var(--border-light);
+        }
+        html[data-theme='dark'] .image-preview-item {
+            border-color: var(--border-dark);
+        }
+        .image-preview-item:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .image-overlay {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.1));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+        }
+        .image-preview-item:hover .image-overlay { opacity: 1; }
+        
+        .sortable-ghost {
+            opacity: 0.5;
+            border: 2px dashed var(--primary);
+            background: rgba(99, 102, 241, 0.1);
+            transform: scale(1.05);
+        }
+        
+        .card {
+            border-radius: 12px;
+            margin-bottom: 1rem;
+            background-color: var(--card-bg-light);
+            border: 1px solid var(--border-light);
+            overflow: hidden;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        html[data-theme='dark'] .card {
+            background-color: rgba(30, 41, 59, 0.5);
+            border-color: var(--border-dark);
+        }
+        
+        .card-header {
+            cursor: pointer; padding: 1rem;
+            display: flex; justify-content: space-between; align-items: center;
+            transition: background-color 0.2s ease;
+        }
+        .card-header:hover { background-color: rgba(99, 102, 241, 0.05); }
+        
+        .card-body {
+            max-height: 1000px;
+            transition: max-height 0.5s ease, opacity 0.4s ease, padding 0.4s ease;
+            overflow: hidden; opacity: 1; padding: 0 1rem 1rem;
+        }
+        .card-body.collapsed { max-height: 0; opacity: 0; padding: 0 1rem; }
+        
+        .loader {
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid var(--primary);
+            border-radius: 50%; width: 18px; height: 18px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .notification { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+        
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        .bounce-in { animation: bounceIn 0.6s ease-out; }
+        @keyframes bounceIn { 
+            0% { transform: scale(0.8); opacity: 0; } 
+            50% { transform: scale(1.05); } 
+            100% { transform: scale(1); opacity: 1; } 
+        }
+
+        input, select {
+            background-color: var(--bg-light);
+            color: var(--text-light);
+            border-color: var(--border-light);
+        }
+        html[data-theme='dark'] input, html[data-theme='dark'] select {
+            background-color: var(--bg-dark);
+            color: var(--text-dark);
+            border-color: var(--border-dark);
+        }
+        input[type="radio"], input[type="checkbox"] {
+            color: var(--primary);
+        }
+
+        .text-muted { color: var(--text-muted-light); }
+        html[data-theme='dark'] .text-muted { color: var(--text-muted-dark); }
+        
+        .bg-subtle { background-color: rgba(99, 102, 241, 0.05); }
+        html[data-theme='dark'] .bg-subtle { background-color: rgba(99, 102, 241, 0.1); }
+        
+        .border-default { border-color: var(--border-light); }
+        html[data-theme='dark'] .border-default { border-color: var(--border-dark); }
+        
+        .page-number-badge {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            z-index: 10;
+        }
+        
+        .comic-bubble {
+            position: relative;
+            background: white;
+            border-radius: 20px;
+            padding: 12px 16px;
+            border: 2px solid #f97316;
+            margin: 10px 0;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        html[data-theme='dark'] .comic-bubble {
+            background: #1e293b;
+            border-color: #3b82f6;
+        }
+        
+        .comic-bubble:after {
+            content: '';
+            position: absolute;
+            left: 20px;
+            bottom: -10px;
+            border-width: 10px 10px 0;
+            border-style: solid;
+            border-color: #f97316 transparent transparent;
+            transform: rotate(30deg);
+        }
+        html[data-theme='dark'] .comic-bubble:after {
+            border-color: #3b82f6 transparent transparent;
+        }
+        
+        .comic-panel {
+            border: 3px solid #1e293b;
+            border-radius: 8px;
+            padding: 16px;
+            background: white;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            margin-bottom: 16px;
+        }
+        html[data-theme='dark'] .comic-panel {
+            border-color: #e2e8f0;
+            background: #1e293b;
+        }
+        
+        .tooltip {
+            position: relative;
+            display: inline-block;
+        }
+        
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 200px;
+            background-color: #1e293b;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 12px;
+        }
+        
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background-color: #e2e8f0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+        
+        .progress-bar-fill {
+            height: 100%;
+            background-color: var(--comic);
+            transition: width 0.3s ease;
+        }
+        
+        /* 新增样式 */
+        .sequence-warning {
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.1), rgba(245, 158, 11, 0.05));
+            border-left: 4px solid var(--warning);
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        
+        .sequence-warning i {
+            color: var(--warning);
+            margin-right: 12px;
+            font-size: 20px;
+        }
+        
+        .sequence-warning p {
+            margin: 0;
+            font-weight: 500;
+        }
+        
+        .sequence-warning button {
+            margin-left: auto;
+            background: var(--warning);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .sequence-warning button:hover {
+            background: #d97706;
+        }
+        
+        .image-preview-item.unordered {
+            border: 2px solid var(--warning);
+        }
+        
+        .image-preview-item.unordered .page-number-badge {
+            background: var(--warning);
+        }
+        
+        .sort-options {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        
+        .sort-option {
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: var(--bg-light);
+            border: 1px solid var(--border-light);
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .sort-option:hover {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .sort-option.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .preview-thumbnail {
+            width: 60px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 4px;
+            margin-right: 8px;
+        }
+        
+        .preview-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            background: var(--bg-light);
+            border: 1px solid var(--border-light);
+        }
+        
+        .preview-item.dragging {
+            opacity: 0.5;
+        }
+        
+        .preview-item-info {
+            flex-grow: 1;
+        }
+        
+        .preview-item-name {
+            font-weight: 500;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 200px;
+        }
+        
+        .preview-item-size {
+            font-size: 12px;
+            color: var(--text-muted-light);
+        }
+        
+        .preview-item-handle {
+            cursor: move;
+            color: var(--text-muted-light);
+            margin-right: 8px;
+        }
+        
+        .preview-modal {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        
+        .preview-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-light);
+        }
+        
+        .preview-modal-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .preview-modal-close {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: var(--text-muted-light);
+        }
+        
+        .preview-modal-content {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .preview-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 16px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-light);
+        }
+        
+        .batch-actions {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        
+        .batch-action {
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: var(--bg-light);
+            border: 1px solid var(--border-light);
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .batch-action:hover {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .batch-action.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .batch-action.disabled:hover {
+            background: var(--bg-light);
+            color: var(--text-light);
+            border-color: var(--border-light);
+        }
+        
+        .image-preview-item.selected {
+            border: 2px solid var(--primary);
+        }
+        
+        .image-preview-item.selected .page-number-badge {
+            background: var(--primary);
+        }
+        
+        .select-checkbox {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 10;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        
+        .undo-notification {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-light);
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+            animation: slideUp 0.3s ease-out;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translate(-50%, 100px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        
+        .undo-notification button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body class="flex flex-col">
+    <div id="notification-container" class="fixed top-5 right-5 z-50 w-full max-w-sm space-y-2"></div>
+
+    <div class="app-container flex-grow px-4 py-8">
+        <header class="glass-card p-6 mb-8 flex flex-col md:flex-row justify-between items-center bounce-in">
+            <div>
+                <h1 class="text-3xl font-bold bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent comic-font">漫画转PDF工具</h1>
+                <p class="text-muted mt-1"><i class="fas fa-bolt text-amber-500 mr-1"></i> 智能排序 • 高清输出 • 隐私安全</p>
+            </div>
+            <div class="flex items-center gap-4 mt-4 md:mt-0">
+                <button id="theme-toggle-btn" class="p-2 rounded-full hover:bg-subtle transition-colors" aria-label="Toggle dark mode">
+                    <i data-lucide="sun" class="w-6 h-6"></i>
+                </button>
+                <button id="help-btn" class="p-2 rounded-full hover:bg-subtle transition-colors" aria-label="Show help">
+                    <i data-lucide="help-circle" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="comic-panel mb-6">
+            <div class="comic-bubble">
+                <p class="text-sm font-medium"><i class="fas fa-lightbulb text-amber-500 mr-2"></i> 提示：文件名包含数字时（如page01.jpg, 第02话.png）会自动排序，否则需要手动调整顺序</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+            <div id="image-upload-section" class="lg:col-span-3 glass-card p-6">
+                <div id="upload-zone" class="upload-zone rounded-xl p-8 text-center flex flex-col items-center justify-center min-h-[300px] text-muted cursor-pointer">
+                    <div class="p-4 bg-indigo-100 dark:bg-indigo-900/50 rounded-full mb-4">
+                        <i data-lucide="upload-cloud" class="w-10 h-10 text-indigo-500"></i>
+                    </div>
+                    <h2 class="text-xl font-semibold text-inherit mb-2">拖拽漫画图片到此处</h2>
+                    <p class="mb-4">或点击选择文件</p>
+                    <p class="text-sm mt-2 font-medium">支持 JPG, PNG, WEBP 等格式</p>
+                    <input type="file" id="file-input" multiple accept="image/*" class="hidden">
+                </div>
+
+                <div id="image-preview-container" class="mt-6 hidden">
+                    <div id="sequence-warning-container" class="sequence-warning hidden">
+                        <i data-lucide="alert-triangle"></i>
+                        <p>检测到图片无序，请手动调整顺序或使用智能排序</p>
+                        <button id="fix-sequence-btn">智能排序</button>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
+                        <h3 class="font-medium flex items-center">
+                            <i data-lucide="image" class="w-5 h-5 mr-2 text-indigo-500"></i> 
+                            已上传漫画 (<span id="image-count">0</span>)
+                            <span id="sequence-status" class="ml-2 text-xs px-2 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 hidden">
+                                <i data-lucide="check" class="w-3 h-3 inline mr-1"></i> 已排序
+                            </span>
+                            <span id="sequence-warning" class="ml-2 text-xs px-2 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 hidden">
+                                <i data-lucide="alert-circle" class="w-3 h-3 inline mr-1"></i> 需手动排序
+                            </span>
+                        </h3>
+                        <div class="flex flex-wrap gap-2">
+                            <div class="sort-options">
+                                <div class="sort-option active" data-sort="name">
+                                    <i data-lucide="sort-asc"></i> 文件名
+                                </div>
+                                <div class="sort-option" data-sort="date">
+                                    <i data-lucide="calendar"></i> 日期
+                                </div>
+                                <div class="sort-option" data-sort="size">
+                                    <i data-lucide="hard-drive"></i> 大小
+                                </div>
+                            </div>
+                            <button id="reverse-order-btn" class="text-sm bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 px-3 py-1.5 rounded-lg flex items-center transition-colors">
+                                <i data-lucide="flip-vertical" class="w-4 h-4 mr-1"></i> 反转顺序
+                            </button>
+                            <button id="clear-all-btn" class="text-sm bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-900/30 dark:text-rose-300 dark:hover:bg-rose-900/50 px-3 py-1.5 rounded-lg flex items-center transition-colors">
+                                <i data-lucide="trash-2" class="w-4 h-4 mr-1"></i> 清空
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="batch-actions">
+                        <button id="select-all-btn" class="batch-action disabled">
+                            <i data-lucide="check-square"></i> 全选
+                        </button>
+                        <button id="delete-selected-btn" class="batch-action disabled">
+                            <i data-lucide="trash-2"></i> 删除选中
+                        </button>
+                    </div>
+                    
+                    <div class="bg-slate-100 dark:bg-slate-800/50 rounded-lg p-3 mb-4">
+                        <p class="text-sm text-muted flex items-center">
+                            <i data-lucide="move" class="w-4 h-4 mr-2"></i> 
+                            拖拽图片可以调整顺序，双击图片可以放大预览
+                        </p>
+                    </div>
+                    
+                    <div id="sortable-list" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2">
+                <div class="sticky top-6">
+                    <div class="glass-card p-6 space-y-4">
+                        <div class="flex justify-between items-center border-b border-default pb-3">
+                            <h2 class="text-xl font-bold">输出设置</h2>
+                            <div class="flex gap-2">
+                                <button id="load-config-btn" class="text-sm text-indigo-600 hover:text-indigo-500 flex items-center"><i data-lucide="folder-down" class="w-4 h-4 mr-1"></i> 加载</button>
+                                <button id="save-config-btn" class="text-sm text-indigo-600 hover:text-indigo-500 flex items-center"><i data-lucide="save" class="w-4 h-4 mr-1"></i> 保存</button>
+                                <button id="reset-config-btn" class="text-sm text-amber-600 hover:text-amber-500 flex items-center"><i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i> 重置</button>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-indigo-100 dark:bg-indigo-900/50 rounded-lg p-4 border border-indigo-200 dark:border-indigo-800">
+                            <h3 class="font-semibold text-indigo-800 dark:text-indigo-200 flex items-center mb-3"><i data-lucide="zap" class="w-5 h-5 mr-2 text-indigo-600"></i> 漫画模式预设</h3>
+                            <div class="flex flex-wrap gap-2">
+                                <button class="preset-button comic-secondary-button text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center" data-preset="comic-standard">
+                                    <i data-lucide="book-open" class="w-4 h-4 mr-1"></i> 标准漫画
+                                </button>
+                                <button class="preset-button comic-secondary-button text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center" data-preset="comic-wide">
+                                    <i data-lucide="panorama-horizontal" class="w-4 h-4 mr-1"></i> 宽屏漫画
+                                </button>
+                                <button class="preset-button comic-secondary-button text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center" data-preset="comic-manga">
+                                    <i data-lucide="japanese-yen" class="w-4 h-4 mr-1"></i> 日式漫画
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header"><h3 class="font-semibold flex items-center"><i data-lucide="settings-2" class="w-5 h-5 mr-2 text-indigo-500"></i> 页面设置</h3><i data-lucide="chevron-down" class="w-5 h-5 transition-transform"></i></div>
+                            <div class="card-body space-y-4">
+                                <div>
+                                    <label for="page-size" class="block text-sm font-medium text-muted mb-2">尺寸</label>
+                                    <select id="page-size" class="w-full p-2 border border-default rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                        <option value="A4" selected>A4 (210 x 297 mm)</option>
+                                        <option value="A3">A3 (297 x 420 mm)</option>
+                                        <option value="A5">A5 (148 x 210 mm)</option>
+                                        <option value="B5">B5 (176 x 250 mm)</option>
+                                        <option value="Letter">Letter (8.5 x 11 in)</option>
+                                        <option value="custom">自定义尺寸 (mm)</option>
+                                    </select>
+                                </div>
+                                <div id="custom-size-container" class="hidden grid grid-cols-2 gap-3">
+                                    <div class="tooltip">
+                                        <input type="number" id="custom-width" placeholder="宽度" class="w-full p-2 border border-default rounded-md" min="1">
+                                        <span class="tooltiptext">页面宽度 (毫米)</span>
+                                    </div>
+                                    <div class="tooltip">
+                                        <input type="number" id="custom-height" placeholder="高度" class="w-full p-2 border border-default rounded-md" min="1">
+                                        <span class="tooltiptext">页面高度 (毫米)</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-muted mb-2">方向</label>
+                                    <div class="flex gap-4">
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="orientation" value="portrait" class="mr-2">纵向</label>
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="orientation" value="landscape" checked class="mr-2">横向</label>
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="orientation" value="auto" class="mr-2">自动</label>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-muted mb-2">页边距 (mm)</label>
+                                    <div class="grid grid-cols-4 gap-2">
+                                        <div class="tooltip">
+                                            <input type="number" id="margin-top" value="5" min="0" class="w-full p-2 border border-default rounded-md text-center" title="上边距">
+                                            <span class="tooltiptext">上边距</span>
+                                        </div>
+                                        <div class="tooltip">
+                                            <input type="number" id="margin-bottom" value="5" min="0" class="w-full p-2 border border-default rounded-md text-center" title="下边距">
+                                            <span class="tooltiptext">下边距</span>
+                                        </div>
+                                        <div class="tooltip">
+                                            <input type="number" id="margin-left" value="5" min="0" class="w-full p-2 border border-default rounded-md text-center" title="左边距">
+                                            <span class="tooltiptext">左边距</span>
+                                        </div>
+                                        <div class="tooltip">
+                                            <input type="number" id="margin-right" value="5" min="0" class="w-full p-2 border border-default rounded-md text-center" title="右边距">
+                                            <span class="tooltiptext">右边距</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="card-header"><h3 class="font-semibold flex items-center"><i data-lucide="image" class="w-5 h-5 mr-2 text-indigo-500"></i> 图片设置</h3><i data-lucide="chevron-down" class="w-5 h-5 transition-transform rotate-180"></i></div>
+                            <div class="card-body collapsed space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-muted mb-2">适应方式</label>
+                                    <div class="space-y-2">
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="fit" value="contain" checked class="mr-3">适应页面 (保持比例)</label>
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="fit" value="cover" class="mr-3">填充页面 (裁剪边缘)</label>
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="fit" value="fill" class="mr-3">拉伸填充 (可能变形)</label>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-muted mb-2">图像质量</label>
+                                    <div class="space-y-2">
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="quality" value="1.0" class="mr-3">原始 (文件较大)</label>
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="quality" value="0.92" class="mr-3">高 (推荐)</label>
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="quality" value="0.8" checked class="mr-3">中 (平衡)</label>
+                                        <label class="flex items-center cursor-pointer"><input type="radio" name="quality" value="0.6" class="mr-3">低 (文件较小)</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card">
+                            <div class="card-header"><h3 class="font-semibold flex items-center"><i data-lucide="sparkles" class="w-5 h-5 mr-2 text-indigo-500"></i> 高级功能</h3><i data-lucide="chevron-down" class="w-5 h-5 transition-transform rotate-180"></i></div>
+                            <div class="card-body collapsed space-y-4">
+                                <div>
+                                    <label class="flex items-center cursor-pointer"><input type="checkbox" id="enable-password" class="mr-3 h-4 w-4 rounded border-default">密码保护</label>
+                                    <div id="password-container" class="hidden mt-3 pl-7">
+                                        <input type="password" id="pdf-password" placeholder="输入PDF密码" class="w-full p-2 border border-default rounded-md">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="flex items-center cursor-pointer"><input type="checkbox" id="enable-ocr" class="mr-3 h-4 w-4 rounded border-default">启用OCR (使文本可搜索)</label>
+                                    <div id="ocr-container" class="hidden mt-3 pl-7 space-y-2">
+                                        <select id="ocr-lang" class="w-full p-2 border border-default rounded-lg">
+                                            <option value="eng">English (英语)</option>
+                                            <option value="jpn">Japanese (日语)</option>
+                                            <option value="chi_sim">Simplified Chinese (简体中文)</option>
+                                            <option value="chi_tra">Traditional Chinese (繁体中文)</option>
+                                            <option value="kor">Korean (韩语)</option>
+                                        </select>
+                                        <p class="text-xs text-amber-600"><i data-lucide="alert-circle" class="w-3 h-3 inline mr-1"></i>实验性功能, 会显著增加处理时间。</p>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="flex items-center cursor-pointer"><input type="checkbox" id="add-page-numbers" class="mr-3 h-4 w-4 rounded border-default" checked>添加页码</label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="pt-2">
+                            <button id="generate-pdf-btn" class="comic-button w-full text-white font-bold py-3 px-4 rounded-lg flex items-center justify-center disabled:opacity-70" disabled>
+                                <i data-lucide="file-text" class="w-5 h-5 mr-2"></i>
+                                <span id="btn-text">生成漫画PDF</span>
+                                <div id="btn-loader" class="loader hidden ml-2"></div>
+                            </button>
+                            <p id="progress-text" class="text-center text-sm text-muted mt-3 h-5"></p>
+                            <div id="progress-bar" class="progress-bar hidden">
+                                <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="glass-card p-4 mt-4 text-center text-sm text-muted flex items-center justify-center">
+                        <i data-lucide="shield" class="w-4 h-4 mr-1"></i>
+                        <p>所有处理均在本地完成，文件不会上传至服务器</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center py-6 px-8 text-muted text-sm mt-8"><p>&copy; 2025 Neo. A Jony Ive inspired design.</p></footer>
+
+    <div id="sequence-error-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-xl shadow-2xl p-6 max-w-md w-full text-center fade-in">
+            <div class="flex justify-center items-center mx-auto bg-amber-100 dark:bg-amber-900/50 rounded-full w-16 h-16">
+                <i data-lucide="alert-circle" class="w-10 h-10 text-amber-500"></i>
+            </div>
+            <h3 class="text-xl font-bold mt-4">未能检测到页码顺序</h3>
+            <p class="text-muted mt-3">为保证漫画页序正确, 请确保文件名包含连续数字 (如 `01.jpg`, `02.jpg`)。</p>
+            <div class="mt-6 flex flex-col gap-3">
+                <button id="manual-sort-btn" class="py-2.5 px-4 bg-indigo-600 text-white font-medium rounded-lg main-button">我来手动排序</button>
+                <button id="ignore-sequence-btn" class="py-2 px-4 border border-default rounded-lg hover:bg-subtle transition-colors">忽略并继续</button>
+                <button id="close-modal-btn" class="text-sm text-muted hover:text-inherit">重新选择文件</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="image-preview-modal" class="hidden fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4">
+        <div class="relative max-w-4xl w-full max-h-full">
+            <button id="close-preview-btn" class="absolute top-4 right-4 z-10 text-white bg-black/50 hover:bg-black/70 rounded-full p-2">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <img id="preview-image" src="" class="max-w-full max-h-full object-contain mx-auto">
+            <p id="preview-filename" class="text-white text-center mt-4 text-lg font-medium"></p>
+        </div>
+    </div>
+
+    <div id="help-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-xl shadow-2xl p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold">使用帮助</h3>
+                <button id="close-help-btn" class="text-muted hover:text-inherit">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-6">
+                <div>
+                    <h4 class="font-semibold text-lg mb-2 flex items-center"><i data-lucide="upload-cloud" class="w-5 h-5 mr-2 text-indigo-500"></i> 上传图片</h4>
+                    <p class="text-muted">拖拽图片到上传区域或点击选择文件。支持JPG、PNG、WEBP等常见格式。</p>
+                </div>
+                
+                <div>
+                    <h4 class="font-semibold text-lg mb-2 flex items-center"><i data-lucide="list-ordered" class="w-5 h-5 mr-2 text-indigo-500"></i> 排序功能</h4>
+                    <p class="text-muted">工具会自动检测文件名中的数字进行排序。如果文件名没有数字，您可以：</p>
+                    <ul class="list-disc pl-5 mt-2 text-muted space-y-1">
+                        <li>使用<strong>智能排序</strong>按钮尝试自动排序</li>
+                        <li>手动拖拽图片调整顺序</li>
+                        <li>使用<strong>反转顺序</strong>按钮快速反转</li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h4 class="font-semibold text-lg mb-2 flex items-center"><i data-lucide="settings" class="w-5 h-5 mr-2 text-indigo-500"></i> 输出设置</h4>
+                    <p class="text-muted">根据您的需求调整PDF输出设置：</p>
+                    <ul class="list-disc pl-5 mt-2 text-muted space-y-1">
+                        <li>选择适合的页面尺寸（A4、A5等）</li>
+                        <li>调整页边距以获得最佳阅读体验</li>
+                        <li>使用预设快速应用常用漫画格式</li>
+                        <li>启用OCR使PDF文本可搜索（需要更长时间）</li>
+                    </ul>
+                </div>
+                
+                <div class="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-lg border border-amber-200 dark:border-amber-800">
+                    <h4 class="font-semibold text-lg mb-2 flex items-center text-amber-800 dark:text-amber-200"><i data-lucide="lightbulb" class="w-5 h-5 mr-2 text-amber-600"></i> 提示</h4>
+                    <p class="text-amber-700 dark:text-amber-300">为获得最佳效果，建议图片文件名包含数字序号（如page01.jpg、第02话.png），这样工具可以自动正确排序。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="preview-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-xl shadow-2xl p-6 max-w-2xl w-full max-h-[80vh] overflow-hidden flex flex-col">
+            <div class="preview-modal-header">
+                <h3 class="preview-modal-title">确认图片顺序</h3>
+                <button id="close-preview-modal-btn" class="preview-modal-close">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="preview-modal-content preview-modal">
+                <p class="text-muted mb-4">请确认图片顺序是否正确，可拖拽调整顺序</p>
+                <div id="preview-sortable-list"></div>
+            </div>
+            <div class="preview-modal-footer">
+                <button id="cancel-preview-btn" class="px-4 py-2 border border-default rounded-lg hover:bg-subtle transition-colors">取消</button>
+                <button id="confirm-preview-btn" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">确认并生成PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        const { PDFDocument, rgb, StandardFonts, PageSizes } = PDFLib;
+
+        // --- APP INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const app = new ComicToPdfApp();
+            app.init();
+        });
+
+        class ComicToPdfApp {
+            constructor() {
+                // --- DOM Element Selectors ---
+                this.els = {
+                    themeToggleBtn: document.getElementById('theme-toggle-btn'),
+                    helpBtn: document.getElementById('help-btn'),
+                    uploadZone: document.getElementById('upload-zone'),
+                    fileInput: document.getElementById('file-input'),
+                    sortableList: document.getElementById('sortable-list'),
+                    generatePdfBtn: document.getElementById('generate-pdf-btn'),
+                    progressText: document.getElementById('progress-text'),
+                    progressBar: document.getElementById('progress-bar'),
+                    progressBarFill: document.getElementById('progress-bar-fill'),
+                    btnText: document.getElementById('btn-text'),
+                    btnLoader: document.getElementById('btn-loader'),
+                    notificationContainer: document.getElementById('notification-container'),
+                    imageCount: document.getElementById('image-count'),
+                    clearAllBtn: document.getElementById('clear-all-btn'),
+                    reverseOrderBtn: document.getElementById('reverse-order-btn'),
+                    imagePreviewContainer: document.getElementById('image-preview-container'),
+                    sequenceErrorModal: document.getElementById('sequence-error-modal'),
+                    closeModalBtn: document.getElementById('close-modal-btn'),
+                    ignoreSequenceBtn: document.getElementById('ignore-sequence-btn'),
+                    manualSortBtn: document.getElementById('manual-sort-btn'),
+                    enablePassword: document.getElementById('enable-password'),
+                    passwordContainer: document.getElementById('password-container'),
+                    pdfPassword: document.getElementById('pdf-password'),
+                    enableOcr: document.getElementById('enable-ocr'),
+                    ocrContainer: document.getElementById('ocr-container'),
+                    ocrLang: document.getElementById('ocr-lang'),
+                    pageSize: document.getElementById('page-size'),
+                    customSizeContainer: document.getElementById('custom-size-container'),
+                    saveConfigBtn: document.getElementById('save-config-btn'),
+                    loadConfigBtn: document.getElementById('load-config-btn'),
+                    resetConfigBtn: document.getElementById('reset-config-btn'),
+                    presetButtons: document.querySelectorAll('.preset-button'),
+                    cards: document.querySelectorAll('.card'),
+                    sequenceStatus: document.getElementById('sequence-status'),
+                    sequenceWarning: document.getElementById('sequence-warning'),
+                    previewModal: document.getElementById('image-preview-modal'),
+                    closePreviewBtn: document.getElementById('close-preview-btn'),
+                    previewImage: document.getElementById('preview-image'),
+                    previewFilename: document.getElementById('preview-filename'),
+                    helpModal: document.getElementById('help-modal'),
+                    closeHelpBtn: document.getElementById('close-help-btn'),
+                    addPageNumbers: document.getElementById('add-page-numbers'),
+                    sequenceWarningContainer: document.getElementById('sequence-warning-container'),
+                    fixSequenceBtn: document.getElementById('fix-sequence-btn'),
+                    sortOptions: document.querySelectorAll('.sort-option'),
+                    selectAllBtn: document.getElementById('select-all-btn'),
+                    deleteSelectedBtn: document.getElementById('delete-selected-btn'),
+                    previewModalDialog: document.getElementById('preview-modal'),
+                    closePreviewModalBtn: document.getElementById('close-preview-modal-btn'),
+                    cancelPreviewBtn: document.getElementById('cancel-preview-btn'),
+                    confirmPreviewBtn: document.getElementById('confirm-preview-btn'),
+                    previewSortableList: document.getElementById('preview-sortableList')
+                };
+
+                // --- State Management ---
+                this.state = {
+                    imageFiles: new Map(),
+                    ignoreSequenceWarning: false,
+                    sequenceStatus: 'none', // 'none', 'partial', 'full', 'manual'
+                    sortable: null,
+                    previewSortable: null,
+                    selectedFiles: new Set(),
+                    deletedFiles: [],
+                    currentSortMethod: 'name'
+                };
+            }
+
+            init() {
+                lucide.createIcons();
+                this.initTheme();
+                this.initEventListeners();
+                this.initSortable();
+                this.loadConfig();
+            }
+            
+            // --- INITIALIZATION & EVENT LISTENERS ---
+            initEventListeners() {
+                this.els.themeToggleBtn.addEventListener('click', () => this.toggleTheme());
+                this.els.helpBtn.addEventListener('click', () => this.showHelpModal());
+                this.els.uploadZone.addEventListener('click', () => this.els.fileInput.click());
+                this.els.uploadZone.addEventListener('dragover', e => this.handleDragOver(e));
+                this.els.uploadZone.addEventListener('dragleave', e => this.handleDragLeave(e));
+                this.els.uploadZone.addEventListener('drop', e => this.handleDrop(e));
+                this.els.fileInput.addEventListener('change', e => this.handleFileSelect(e));
+
+                this.els.clearAllBtn.addEventListener('click', () => this.clearAllFiles());
+                this.els.reverseOrderBtn.addEventListener('click', () => this.reverseFileOrder());
+                this.els.fixSequenceBtn.addEventListener('click', () => this.autoSortFiles());
+
+                this.els.closeModalBtn.addEventListener('click', () => this.closeSequenceModal(true));
+                this.els.ignoreSequenceBtn.addEventListener('click', () => this.ignoreSequenceWarning());
+                this.els.manualSortBtn.addEventListener('click', () => this.closeSequenceModal(false));
+
+                this.els.enablePassword.addEventListener('change', () => this.togglePasswordInput());
+                this.els.enableOcr.addEventListener('change', () => this.toggleOcrOptions());
+                this.els.pageSize.addEventListener('change', () => this.toggleCustomSizeInputs());
+                
+                this.els.saveConfigBtn.addEventListener('click', () => this.saveConfig());
+                this.els.loadConfigBtn.addEventListener('click', () => this.loadConfig(true));
+                this.els.resetConfigBtn.addEventListener('click', () => this.resetConfig());
+
+                this.els.presetButtons.forEach(button => {
+                    button.addEventListener('click', () => this.applyPreset(button.dataset.preset));
+                });
+                
+                this.els.cards.forEach(card => {
+                    const header = card.querySelector('.card-header');
+                    header.addEventListener('click', () => this.toggleCard(card));
+                });
+                
+                this.els.generatePdfBtn.addEventListener('click', () => this.showPreviewModal());
+                
+                this.els.closePreviewBtn.addEventListener('click', () => this.closePreviewModal());
+                this.els.closeHelpBtn.addEventListener('click', () => this.closeHelpModal());
+                this.els.closePreviewModalBtn.addEventListener('click', () => this.closePreviewModalDialog());
+                this.els.cancelPreviewBtn.addEventListener('click', () => this.closePreviewModalDialog());
+                this.els.confirmPreviewBtn.addEventListener('click', () => this.generatePdf());
+                
+                this.els.sortOptions.forEach(option => {
+                    option.addEventListener('click', () => this.setSortMethod(option.dataset.sort));
+                });
+                
+                this.els.selectAllBtn.addEventListener('click', () => this.toggleSelectAll());
+                this.els.deleteSelectedBtn.addEventListener('click', () => this.deleteSelectedFiles());
+                
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        this.closePreviewModal();
+                        this.closeHelpModal();
+                        this.closePreviewModalDialog();
+                    }
+                });
+            }
+
+            initSortable() {
+                this.state.sortable = new Sortable(this.els.sortableList, {
+                    animation: 150,
+                    ghostClass: 'sortable-ghost',
+                    onUpdate: () => {
+                        this.showNotification('已调整图片顺序', 'info', 2000);
+                        this.updateSequenceStatus('manual');
+                    }
+                });
+                
+                this.state.previewSortable = new Sortable(this.els.previewSortableList, {
+                    animation: 150,
+                    ghostClass: 'sortable-ghost',
+                    onUpdate: () => {
+                        this.updatePreviewOrder();
+                    }
+                });
+            }
+
+            // --- THEME MANAGEMENT ---
+            initTheme() {
+                const savedTheme = localStorage.getItem('theme') || 'light';
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : (prefersDark ? 'dark' : 'light');
+                this.setTheme(theme);
+            }
+
+            setTheme(theme) {
+                document.documentElement.setAttribute('data-theme', theme);
+                localStorage.setItem('theme', theme);
+                const icon = this.els.themeToggleBtn.querySelector('i');
+                icon.setAttribute('data-lucide', theme === 'dark' ? 'sun' : 'moon');
+                lucide.createIcons({
+                    nodes: [icon]
+                });
+            }
+
+            toggleTheme() {
+                const currentTheme = document.documentElement.getAttribute('data-theme');
+                const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+                this.setTheme(newTheme);
+            }
+            
+            // --- CONFIGURATION MANAGEMENT ---
+            saveConfig() {
+                const config = {
+                    pageSize: this.els.pageSize.value,
+                    customWidth: document.getElementById('custom-width').value,
+                    customHeight: document.getElementById('custom-height').value,
+                    orientation: document.querySelector('input[name="orientation"]:checked').value,
+                    marginTop: document.getElementById('margin-top').value,
+                    marginBottom: document.getElementById('margin-bottom').value,
+                    marginLeft: document.getElementById('margin-left').value,
+                    marginRight: document.getElementById('margin-right').value,
+                    fit: document.querySelector('input[name="fit"]:checked').value,
+                    quality: document.querySelector('input[name="quality"]:checked').value,
+                    passwordEnabled: this.els.enablePassword.checked,
+                    ocrEnabled: this.els.enableOcr.checked,
+                    ocrLang: this.els.ocrLang.value,
+                    addPageNumbers: this.els.addPageNumbers.checked
+                };
+                localStorage.setItem('comicPdfConfig', JSON.stringify(config));
+                this.showNotification('配置已保存', 'success');
+            }
+
+            loadConfig(userInitiated = false) {
+                const configString = localStorage.getItem('comicPdfConfig');
+                if (configString) {
+                    try {
+                        const config = JSON.parse(configString);
+                        this.applyConfig(config);
+                        if(userInitiated) this.showNotification('配置已加载', 'success');
+                    } catch (e) {
+                        if(userInitiated) this.showNotification('配置加载失败', 'error');
+                    }
+                } else if(userInitiated) {
+                    this.showNotification('未找到已保存的配置', 'warning');
+                }
+            }
+            
+            resetConfig() {
+                localStorage.removeItem('comicPdfConfig');
+                this.applyConfig(this.getDefaultConfig());
+                this.showNotification('已恢复默认设置', 'success');
+            }
+            
+            getDefaultConfig() {
+                return {
+                    pageSize: 'A4',
+                    customWidth: '',
+                    customHeight: '',
+                    orientation: 'landscape',
+                    marginTop: '5',
+                    marginBottom: '5',
+                    marginLeft: '5',
+                    marginRight: '5',
+                    fit: 'contain',
+                    quality: '0.8',
+                    passwordEnabled: false,
+                    ocrEnabled: false,
+                    ocrLang: 'chi_sim',
+                    addPageNumbers: true
+                };
+            }
+
+            applyConfig(config) {
+                // 设置页面尺寸
+                this.els.pageSize.value = config.pageSize || 'A4';
+                
+                // 设置自定义尺寸
+                document.getElementById('custom-width').value = config.customWidth || '';
+                document.getElementById('custom-height').value = config.customHeight || '';
+                
+                // 设置方向
+                const orientation = config.orientation || 'landscape';
+                document.querySelector(`input[name="orientation"][value="${orientation}"]`).checked = true;
+                
+                // 设置边距
+                document.getElementById('margin-top').value = config.marginTop || '5';
+                document.getElementById('margin-bottom').value = config.marginBottom || '5';
+                document.getElementById('margin-left').value = config.marginLeft || '5';
+                document.getElementById('margin-right').value = config.marginRight || '5';
+                
+                // 设置适应方式
+                const fit = config.fit || 'contain';
+                document.querySelector(`input[name="fit"][value="${fit}"]`).checked = true;
+                
+                // 设置质量
+                const quality = config.quality || '0.8';
+                document.querySelector(`input[name="quality"][value="${quality}"]`).checked = true;
+                
+                // 设置密码保护
+                this.els.enablePassword.checked = !!config.passwordEnabled;
+                
+                // 设置OCR
+                this.els.enableOcr.checked = !!config.ocrEnabled;
+                this.els.ocrLang.value = config.ocrLang || 'chi_sim';
+                
+                // 设置页码
+                this.els.addPageNumbers.checked = config.addPageNumbers !== undefined ? config.addPageNumbers : true;
+                
+                // 更新UI状态
+                this.toggleCustomSizeInputs();
+                this.togglePasswordInput();
+                this.toggleOcrOptions();
+            }
+            
+            applyPreset(preset) {
+                 const presets = {
+                    'comic-standard': { 
+                        pageSize: 'A4', 
+                        orientation: 'landscape', 
+                        marginTop: 5, 
+                        marginBottom: 5, 
+                        marginLeft: 5, 
+                        marginRight: 5, 
+                        fit: 'contain', 
+                        quality: '0.8' 
+                    },
+                    'comic-wide': { 
+                        pageSize: 'A3', 
+                        orientation: 'landscape', 
+                        marginTop: 3, 
+                        marginBottom: 3, 
+                        marginLeft: 3, 
+                        marginRight: 3, 
+                        fit: 'contain', 
+                        quality: '0.8' 
+                    },
+                    'comic-manga': { 
+                        pageSize: 'B5', 
+                        orientation: 'portrait', 
+                        marginTop: 8, 
+                        marginBottom: 8, 
+                        marginLeft: 10, 
+                        marginRight: 10, 
+                        fit: 'contain', 
+                        quality: '0.8' 
+                    }
+                };
+                const config = presets[preset];
+                if (config) {
+                    this.applyConfig({ ...this.getCurrentConfig(), ...config });
+                    this.showNotification(`已应用 ${preset.replace('comic-', '').replace('-', ' ')} 预设`, 'success');
+                }
+            }
+
+            // --- UI LOGIC & HELPERS ---
+            showNotification(message, type = 'info', duration = 3000) {
+                const colors = { info: 'bg-indigo-500', success: 'bg-green-500', warning: 'bg-amber-500', error: 'bg-red-500' };
+                const icons = { info: 'info', success: 'check-circle', warning: 'alert-triangle', error: 'x-circle' };
+                const notification = document.createElement('div');
+                notification.className = `p-4 text-white rounded-lg shadow-lg transform transition-all duration-300 ease-out opacity-0 translate-x-10 notification ${colors[type]}`;
+                notification.innerHTML = `<div class="flex items-start"><i data-lucide="${icons[type]}" class="w-5 h-5 mr-3 mt-0.5 flex-shrink-0"></i><div>${message}</div></div>`;
+                this.els.notificationContainer.appendChild(notification);
+                lucide.createIcons({ nodes: [notification] });
+
+                setTimeout(() => notification.classList.add('opacity-100', 'translate-x-0'), 10);
+                setTimeout(() => {
+                    notification.classList.remove('opacity-100', 'translate-x-0');
+                    notification.addEventListener('transitionend', () => notification.remove());
+                }, duration);
+            }
+            
+            showHelpModal() {
+                this.els.helpModal.classList.remove('hidden');
+                lucide.createIcons({ nodes: [this.els.helpModal] });
+            }
+            
+            closeHelpModal() {
+                this.els.helpModal.classList.add('hidden');
+            }
+
+            toggleCard(card) {
+                const body = card.querySelector('.card-body');
+                const icon = card.querySelector('.card-header i:last-child');
+                body.classList.toggle('collapsed');
+                icon.classList.toggle('rotate-180');
+            }
+            
+            togglePasswordInput() { 
+                this.els.passwordContainer.classList.toggle('hidden', !this.els.enablePassword.checked); 
+            }
+            
+            toggleOcrOptions() { 
+                this.els.ocrContainer.classList.toggle('hidden', !this.els.enableOcr.checked); 
+            }
+            
+            toggleCustomSizeInputs() { 
+                this.els.customSizeContainer.classList.toggle('hidden', this.els.pageSize.value !== 'custom'); 
+            }
+            
+            closeSequenceModal(shouldClearFiles) {
+                this.els.sequenceErrorModal.classList.add('hidden');
+                if (shouldClearFiles) this.clearAllFiles();
+            }
+
+            ignoreSequenceWarning() {
+                this.closeSequenceModal(false);
+                this.state.ignoreSequenceWarning = true;
+                this.showNotification('已忽略顺序警告，请手动调整', 'warning');
+                this.updateSequenceStatus('manual');
+            }
+            
+            setLoading(isLoading, message = '', progress = 0) {
+                if (message) this.els.progressText.textContent = message;
+                this.els.generatePdfBtn.disabled = isLoading;
+                this.els.btnText.classList.toggle('hidden', isLoading);
+                this.els.btnLoader.classList.toggle('hidden', !isLoading);
+                
+                if (progress > 0) {
+                    this.els.progressBar.classList.remove('hidden');
+                    this.els.progressBarFill.style.width = `${progress}%`;
+                } else {
+                    this.els.progressBar.classList.add('hidden');
+                }
+            }
+
+            // --- FILE HANDLING ---
+            handleDragOver(e) { e.preventDefault(); this.els.uploadZone.classList.add('dragover'); }
+            handleDragLeave(e) { e.preventDefault(); this.els.uploadZone.classList.remove('dragover'); }
+            handleDrop(e) {
+                e.preventDefault();
+                this.els.uploadZone.classList.remove('dragover');
+                this.handleFiles(e.dataTransfer.files);
+            }
+            handleFileSelect(e) {
+                this.handleFiles(e.target.files);
+                e.target.value = '';
+            }
+            
+            handleFiles(files) {
+                const newImageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+                if (newImageFiles.length === 0) {
+                    this.showNotification('请选择有效的图片文件', 'warning');
+                    return;
+                }
+
+                if (!this.validateFileSequence(newImageFiles) && !this.state.ignoreSequenceWarning) {
+                    this.els.sequenceErrorModal.classList.remove('hidden');
+                    lucide.createIcons({ nodes: [this.els.sequenceErrorModal] });
+                    return;
+                }
+                
+                newImageFiles.forEach(file => {
+                    const id = `${Date.now()}-${Math.random()}`;
+                    const objectUrl = URL.createObjectURL(file);
+                    this.state.imageFiles.set(id, { file, objectUrl });
+                });
+                
+                if (this.state.sequenceStatus === 'full') {
+                    this.sortFilesByName(false);
+                }
+                
+                this.renderAllPreviews();
+                this.showNotification(`已添加 ${newImageFiles.length} 张图片`, 'success');
+                
+                // 自动滚动到预览区域
+                this.els.imagePreviewContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            validateFileSequence(files) {
+                const numberRegex = new RegExp('\\d+');
+                let hasNumbers = files.filter(f => numberRegex.test(f.name)).length;
+                
+                if (hasNumbers === 0) this.state.sequenceStatus = 'none';
+                else if (hasNumbers === files.length) this.state.sequenceStatus = 'full';
+                else this.state.sequenceStatus = 'partial';
+                
+                return this.state.sequenceStatus === 'full';
+            }
+            
+            updateSequenceStatus(mode = 'auto') {
+                if (mode === 'manual') {
+                    this.state.sequenceStatus = 'manual';
+                }
+                
+                this.els.sequenceStatus.classList.add('hidden');
+                this.els.sequenceWarning.classList.add('hidden');
+                this.els.sequenceWarningContainer.classList.add('hidden');
+                
+                if (this.state.sequenceStatus === 'full') {
+                    this.els.sequenceStatus.classList.remove('hidden');
+                } else if (this.state.sequenceStatus === 'none' || this.state.sequenceStatus === 'partial') {
+                    this.els.sequenceWarning.classList.remove('hidden');
+                    this.els.sequenceWarningContainer.classList.remove('hidden');
+                }
+            }
+            
+            renderAllPreviews() {
+                this.els.sortableList.innerHTML = '';
+                let index = 1;
+                this.state.imageFiles.forEach((fileData, id) => {
+                    const previewItem = this.createPreviewElement({ id, ...fileData }, index);
+                    this.els.sortableList.appendChild(previewItem);
+                    index++;
+                });
+                lucide.createIcons();
+                this.updateUIState();
+                this.updateSequenceStatus();
+            }
+
+            createPreviewElement({ id, file, objectUrl }, index) {
+                const item = document.createElement('div');
+                item.className = 'image-preview-item aspect-square bg-slate-100 dark:bg-slate-800 fade-in';
+                item.dataset.id = id;
+                
+                // 检查是否有序
+                const hasNumber = /\d+/.test(file.name);
+                if (!hasNumber && this.state.sequenceStatus !== 'manual') {
+                    item.classList.add('unordered');
+                }
+                
+                // 提取文件名中的数字用于显示
+                const pageNumberMatch = file.name.match(/\d+/);
+                const displayNumber = pageNumberMatch ? pageNumberMatch[0] : index;
+                
+                item.innerHTML = `
+                    <div class="page-number-badge">${displayNumber}</div>
+                    <input type="checkbox" class="select-checkbox" data-id="${id}">
+                    <img src="${objectUrl}" alt="${file.name}" class="w-full h-full object-cover" loading="lazy">
+                    <div class="image-overlay">
+                        <button class="preview-btn text-white p-2 rounded-full bg-indigo-500/90 hover:bg-indigo-600 transition-colors" data-id="${id}">
+                            <i data-lucide="zoom-in" class="w-4 h-4 pointer-events-none"></i>
+                        </button>
+                        <button class="delete-btn text-white p-2 rounded-full bg-red-500/90 hover:bg-red-600 transition-colors" data-id="${id}">
+                            <i data-lucide="trash-2" class="w-4 h-4 pointer-events-none"></i>
+                        </button>
+                    </div>
+                    <div class="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-xs p-2 truncate">${file.name}</div>
+                `;
+                
+                item.querySelector('.delete-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.deleteFile(e.currentTarget.dataset.id);
+                });
+                
+                item.querySelector('.preview-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.previewImage(e.currentTarget.dataset.id);
+                });
+                
+                item.querySelector('.select-checkbox').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.toggleFileSelection(id);
+                });
+                
+                item.addEventListener('dblclick', () => {
+                    this.previewImage(id);
+                });
+                
+                return item;
+            }
+            
+            previewImage(fileId) {
+                const fileData = this.state.imageFiles.get(fileId);
+                if (fileData) {
+                    this.els.previewImage.src = fileData.objectUrl;
+                    this.els.previewFilename.textContent = fileData.file.name;
+                    this.els.previewModal.classList.remove('hidden');
+                    lucide.createIcons({ nodes: [this.els.previewModal] });
+                }
+            }
+            
+            closePreviewModal() {
+                this.els.previewModal.classList.add('hidden');
+            }
+
+            updateUIState() {
+                const hasFiles = this.state.imageFiles.size > 0;
+                this.els.uploadZone.classList.toggle('hidden', hasFiles);
+                this.els.imagePreviewContainer.classList.toggle('hidden', !hasFiles);
+                this.els.generatePdfBtn.disabled = !hasFiles;
+                this.els.imageCount.textContent = this.state.imageFiles.size;
+                
+                // 更新批量操作按钮状态
+                this.els.selectAllBtn.classList.toggle('disabled', !hasFiles);
+                this.els.deleteSelectedBtn.classList.toggle('disabled', this.state.selectedFiles.size === 0);
+            }
+            
+            clearAllFiles() {
+                this.state.imageFiles.forEach(fileData => URL.revokeObjectURL(fileData.objectUrl));
+                this.state.imageFiles.clear();
+                this.state.selectedFiles.clear();
+                this.renderAllPreviews();
+                this.showNotification('已清空所有图片', 'info');
+            }
+
+            deleteFile(fileId) {
+                const fileData = this.state.imageFiles.get(fileId);
+                if (fileData) {
+                    // 保存删除的文件以便撤销
+                    this.state.deletedFiles.push({ id: fileId, data: fileData });
+                    
+                    URL.revokeObjectURL(fileData.objectUrl);
+                    this.state.imageFiles.delete(fileId);
+                    this.state.selectedFiles.delete(fileId);
+                    
+                    document.querySelector(`[data-id="${fileId}"]`).remove();
+                    this.updateUIState();
+                    this.updateSequenceStatus();
+                    this.showNotification('已删除图片', 'info', 2000);
+                    
+                    // 显示撤销通知
+                    this.showUndoNotification();
+                }
+            }
+            
+            showUndoNotification() {
+                const undoNotification = document.createElement('div');
+                undoNotification.className = 'undo-notification';
+                undoNotification.innerHTML = `
+                    <span>已删除图片</span>
+                    <button id="undo-delete-btn">撤销</button>
+                `;
+                document.body.appendChild(undoNotification);
+                
+                document.getElementById('undo-delete-btn').addEventListener('click', () => {
+                    const lastDeleted = this.state.deletedFiles.pop();
+                    if (lastDeleted) {
+                        this.state.imageFiles.set(lastDeleted.id, lastDeleted.data);
+                        this.renderAllPreviews();
+                        this.showNotification('已恢复图片', 'success');
+                    }
+                    undoNotification.remove();
+                });
+                
+                // 5秒后自动移除通知
+                setTimeout(() => {
+                    if (document.body.contains(undoNotification)) {
+                        undoNotification.remove();
+                    }
+                }, 5000);
+            }
+
+            autoSortFiles() {
+                // 首先尝试按文件名中的数字排序
+                if (this.sortFilesByName(false)) {
+                    return;
+                }
+                
+                // 如果文件名中没有数字，尝试按文件大小、创建时间等排序
+                this.showNotification('正在尝试智能排序...', 'info');
+                
+                setTimeout(() => {
+                    // 这里可以添加更复杂的排序逻辑
+                    // 目前简单地按文件名自然排序
+                    this.sortFilesByName(true);
+                }, 500);
+            }
+            
+            sortFilesByName(notify = true) {
+                const sortedEntries = [...this.state.imageFiles.entries()].sort((a, b) => {
+                    return this.naturalSort(a[1].file.name, b[1].file.name);
+                });
+                
+                const hasNumbers = sortedEntries.some(([_, fileData]) => /\d+/.test(fileData.file.name));
+                
+                this.state.imageFiles = new Map(sortedEntries);
+                this.renderAllPreviews();
+                
+                if (notify) {
+                    if (hasNumbers) {
+                        this.showNotification('已按文件名中的数字排序', 'success');
+                    } else {
+                        this.showNotification('已按文件名排序', 'info');
+                    }
+                }
+                
+                return hasNumbers;
+            }
+            
+            reverseFileOrder() {
+                const reversedEntries = [...this.state.imageFiles.entries()].reverse();
+                this.state.imageFiles = new Map(reversedEntries);
+                this.renderAllPreviews();
+                this.showNotification('已反转图片顺序', 'success');
+            }
+
+            naturalSort(a, b) {
+                const ax = [], bx = [];
+                
+                a.replace(/(\d+)|(\D+)/g, function(_, $1, $2) {
+                    ax.push([$1 || Infinity, $2 || ""]);
+                });
+                
+                b.replace(/(\d+)|(\D+)/g, function(_, $1, $2) {
+                    bx.push([$1 || Infinity, $2 || ""]);
+                });
+                
+                while (ax.length && bx.length) {
+                    const an = ax.shift();
+                    const bn = bx.shift();
+                    const nn = (an[0] - bn[0]) || an[1].localeCompare(bn[1]);
+                    if (nn) return nn;
+                }
+                
+                return ax.length - bx.length;
+            }
+            
+            setSortMethod(method) {
+                this.state.currentSortMethod = method;
+                
+                // 更新UI
+                this.els.sortOptions.forEach(option => {
+                    option.classList.toggle('active', option.dataset.sort === method);
+                });
+                
+                // 执行排序
+                let sortedEntries;
+                if (method === 'name') {
+                    sortedEntries = [...this.state.imageFiles.entries()].sort((a, b) => {
+                        return this.naturalSort(a[1].file.name, b[1].file.name);
+                    });
+                } else if (method === 'date') {
+                    sortedEntries = [...this.state.imageFiles.entries()].sort((a, b) => {
+                        return a[1].file.lastModified - b[1].file.lastModified;
+                    });
+                } else if (method === 'size') {
+                    sortedEntries = [...this.state.imageFiles.entries()].sort((a, b) => {
+                        return a[1].file.size - b[1].file.size;
+                    });
+                }
+                
+                this.state.imageFiles = new Map(sortedEntries);
+                this.renderAllPreviews();
+                this.showNotification(`已按${method === 'name' ? '文件名' : method === 'date' ? '日期' : '大小'}排序`, 'success');
+            }
+            
+            toggleSelectAll() {
+                if (this.state.selectedFiles.size === this.state.imageFiles.size) {
+                    // 取消全选
+                    this.state.selectedFiles.clear();
+                    document.querySelectorAll('.select-checkbox').forEach(cb => {
+                        cb.checked = false;
+                    });
+                } else {
+                    // 全选
+                    this.state.imageFiles.forEach((_, id) => {
+                        this.state.selectedFiles.add(id);
+                    });
+                    document.querySelectorAll('.select-checkbox').forEach(cb => {
+                        cb.checked = true;
+                    });
+                }
+                this.updateUIState();
+            }
+            
+            toggleFileSelection(fileId) {
+                if (this.state.selectedFiles.has(fileId)) {
+                    this.state.selectedFiles.delete(fileId);
+                } else {
+                    this.state.selectedFiles.add(fileId);
+                }
+                this.updateUIState();
+            }
+            
+            deleteSelectedFiles() {
+                if (this.state.selectedFiles.size === 0) return;
+                
+                const count = this.state.selectedFiles.size;
+                this.state.selectedFiles.forEach(id => {
+                    const fileData = this.state.imageFiles.get(id);
+                    if (fileData) {
+                        URL.revokeObjectURL(fileData.objectUrl);
+                        this.state.imageFiles.delete(id);
+                    }
+                });
+                
+                this.state.selectedFiles.clear();
+                this.renderAllPreviews();
+                this.showNotification(`已删除 ${count} 张图片`, 'success');
+            }
+            
+            getCurrentConfig() {
+                const mmToPoints = mm => mm * 2.83465;
+                const options = {
+                    pageSize: this.els.pageSize.value,
+                    orientation: document.querySelector('input[name="orientation"]:checked').value,
+                    fit: document.querySelector('input[name="fit"]:checked').value,
+                    quality: parseFloat(document.querySelector('input[name="quality"]:checked').value),
+                    marginTop: mmToPoints(parseFloat(document.getElementById('margin-top').value) || 0),
+                    marginBottom: mmToPoints(parseFloat(document.getElementById('margin-bottom').value) || 0),
+                    marginLeft: mmToPoints(parseFloat(document.getElementById('margin-left').value) || 0),
+                    marginRight: mmToPoints(parseFloat(document.getElementById('margin-right').value) || 0),
+                    passwordEnabled: this.els.enablePassword.checked,
+                    password: this.els.pdfPassword.value,
+                    ocrEnabled: this.els.enableOcr.checked,
+                    ocrLang: this.els.ocrLang.value,
+                    addPageNumbers: this.els.addPageNumbers.checked
+                };
+                
+                if(options.pageSize === 'custom') {
+                    options.customWidth = mmToPoints(parseFloat(document.getElementById('custom-width').value) || 210);
+                    options.customHeight = mmToPoints(parseFloat(document.getElementById('custom-height').value) || 297);
+                }
+                
+                return options;
+            }
+
+            // --- PREVIEW MODAL ---
+            showPreviewModal() {
+                if (this.state.imageFiles.size === 0) {
+                    this.showNotification('请先上传漫画图片', 'warning');
+                    return;
+                }
+                
+                // 渲染预览列表
+                this.renderPreviewList();
+                
+                // 显示模态框
+                this.els.previewModalDialog.classList.remove('hidden');
+                lucide.createIcons({ nodes: [this.els.previewModalDialog] });
+            }
+            
+            closePreviewModalDialog() {
+                this.els.previewModalDialog.classList.add('hidden');
+            }
+            
+            renderPreviewList() {
+                this.els.previewSortableList.innerHTML = '';
+                
+                const sortedIds = Array.from(this.els.sortableList.children).map(item => item.dataset.id);
+                
+                sortedIds.forEach(id => {
+                    const fileData = this.state.imageFiles.get(id);
+                    if (fileData) {
+                        const previewItem = this.createPreviewListItem(id, fileData);
+                        this.els.previewSortableList.appendChild(previewItem);
+                    }
+                });
+                
+                lucide.createIcons();
+            }
+            
+            createPreviewListItem(id, fileData) {
+                const item = document.createElement('div');
+                item.className = 'preview-item';
+                item.dataset.id = id;
+                
+                // 提取文件名中的数字用于显示
+                const pageNumberMatch = fileData.file.name.match(/\d+/);
+                const displayNumber = pageNumberMatch ? pageNumberMatch[0] : '';
+                
+                item.innerHTML = `
+                    <div class="preview-item-handle">
+                        <i data-lucide="grip-vertical"></i>
+                    </div>
+                    <img src="${fileData.objectUrl}" alt="${fileData.file.name}" class="preview-thumbnail">
+                    <div class="preview-item-info">
+                        <div class="preview-item-name">${fileData.file.name}</div>
+                        <div class="preview-item-size">${this.formatFileSize(fileData.file.size)}</div>
+                    </div>
+                    ${displayNumber ? `<div class="page-number-badge">${displayNumber}</div>` : ''}
+                `;
+                
+                return item;
+            }
+            
+            updatePreviewOrder() {
+                // 更新预览顺序
+                const newOrder = Array.from(this.els.previewSortableList.children).map(item => item.dataset.id);
+                
+                // 重新排序主列表
+                const newMap = new Map();
+                newOrder.forEach(id => {
+                    const fileData = this.state.imageFiles.get(id);
+                    if (fileData) {
+                        newMap.set(id, fileData);
+                    }
+                });
+                
+                this.state.imageFiles = newMap;
+                this.renderAllPreviews();
+            }
+            
+            formatFileSize(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+
+            // --- PDF GENERATION ---
+            async generatePdf() {
+                if (this.state.imageFiles.size === 0) {
+                    this.showNotification('请先上传漫画图片', 'warning');
+                    return;
+                }
+                
+                this.closePreviewModalDialog();
+                this.setLoading(true, '准备生成...', 0);
+                
+                try {
+                    const pdfDoc = await PDFDocument.create();
+                    const options = this.getCurrentConfig();
+                    
+                    if (options.passwordEnabled && options.password) {
+                        pdfDoc.encrypt({ userPassword: options.password, ownerPassword: options.password });
+                    }
+                    
+                    const sortedIds = Array.from(this.els.sortableList.children).map(item => item.dataset.id);
+                    const orderedFiles = sortedIds.map(id => this.state.imageFiles.get(id).file);
+
+                    let ocrWorker = null;
+                    if(options.ocrEnabled) {
+                        this.setLoading(true, '初始化OCR引擎...', 5);
+                        try {
+                            ocrWorker = await Tesseract.createWorker(options.ocrLang, 1, {
+                                logger: m => {
+                                    if (m.status === 'recognizing text') {
+                                        const progress = 5 + (m.progress * 45); // OCR占45%的进度
+                                        this.setLoading(true, `OCR识别中: ${(m.progress * 100).toFixed(0)}%`, progress);
+                                    }
+                                }
+                            });
+                        } catch (ocrError) {
+                            console.error('OCR初始化失败:', ocrError);
+                            this.showNotification('OCR初始化失败，继续生成无文本PDF', 'warning');
+                            options.ocrEnabled = false;
+                        }
+                    }
+                    
+                    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+                    
+                    for (let i = 0; i < orderedFiles.length; i++) {
+                        const file = orderedFiles[i];
+                        const progress = options.ocrEnabled ? 50 + (i / orderedFiles.length * 45) : 5 + (i / orderedFiles.length * 90);
+                        this.setLoading(true, `处理图片 ${i + 1}/${orderedFiles.length}: ${file.name}`, progress);
+                        
+                        const page = pdfDoc.addPage(this.getPageDimensions(options));
+                        const { width: pageW, height: pageH } = page.getSize();
+                        const drawableW = pageW - options.marginLeft - options.marginRight;
+                        const drawableH = pageH - options.marginTop - options.marginBottom;
+                        
+                        const fileBuffer = await file.arrayBuffer();
+                        let image;
+                        
+                        try {
+                            if (file.type.includes('jpeg') || file.type.includes('jpg')) {
+                                image = await pdfDoc.embedJpg(fileBuffer);
+                            } else {
+                                image = await pdfDoc.embedPng(fileBuffer);
+                            }
+                        } catch (embedError) {
+                            console.error('图片嵌入失败:', embedError);
+                            this.showNotification(`图片 ${file.name} 格式可能不受支持`, 'warning');
+                            continue;
+                        }
+                        
+                        let scaled;
+                        if (options.fit === 'contain') {
+                            scaled = image.scaleToFit(drawableW, drawableH);
+                        } else if (options.fit === 'cover') {
+                            const scale = Math.max(drawableW / image.width, drawableH / image.height);
+                            scaled = { width: image.width * scale, height: image.height * scale };
+                        } else {
+                            scaled = { width: drawableW, height: drawableH };
+                        }
+
+                        page.drawImage(image, {
+                            x: options.marginLeft + (drawableW - scaled.width) / 2,
+                            y: options.marginBottom + (drawableH - scaled.height) / 2,
+                            width: scaled.width,
+                            height: scaled.height,
+                            opacity: options.quality
+                        });
+                        
+                        // 添加页码
+                        if (options.addPageNumbers) {
+                            page.drawText(`第 ${i + 1} 页`, {
+                                x: pageW / 2 - 20,
+                                y: options.marginBottom / 2,
+                                size: 8,
+                                font: font,
+                                color: rgb(0.5, 0.5, 0.5)
+                            });
+                        }
+                        
+                        if (options.ocrEnabled && ocrWorker) {
+                           try {
+                                const { data } = await ocrWorker.recognize(file);
+                                if (data.text && data.text.trim().length > 0) {
+                                    // 添加隐形文本层使PDF可搜索
+                                    page.drawText(data.text, { 
+                                        x: 5, 
+                                        y: 5, 
+                                        size: 1, 
+                                        opacity: 0,
+                                        font: font
+                                    });
+                                }
+                           } catch(ocrError){ 
+                               console.error('OCR处理失败:', ocrError);
+                           }
+                        }
+                    }
+                    
+                    if (ocrWorker) {
+                        try {
+                            await ocrWorker.terminate();
+                        } catch (e) {
+                            console.error('OCR worker终止失败:', e);
+                        }
+                    }
+
+                    this.setLoading(true, '正在生成PDF文件...', 95);
+                    const pdfBytes = await pdfDoc.save();
+                    this.downloadPdf(pdfBytes);
+                    this.showNotification('漫画PDF生成成功!', 'success');
+                } catch (error) {
+                    console.error('PDF generation failed:', error);
+                    this.showNotification('PDF生成失败: ' + error.message, 'error');
+                } finally {
+                    this.setLoading(false, '完成!', 100);
+                    setTimeout(() => { 
+                        this.els.progressText.textContent = ''; 
+                        this.els.progressBar.classList.add('hidden');
+                    }, 3000);
+                }
+            }
+            
+            getPageDimensions(options) {
+                if (options.pageSize === 'custom') {
+                    return [options.customWidth, options.customHeight];
+                }
+                
+                const sizes = { 
+                    'A3': PageSizes.A3, 
+                    'A4': PageSizes.A4, 
+                    'A5': PageSizes.A5, 
+                    'B5': [498.9, 708.66], // B5尺寸(176x250mm)转换为点
+                    'Letter': PageSizes.Letter, 
+                    'Legal': PageSizes.Legal 
+                };
+                
+                let dims = sizes[options.pageSize] || PageSizes.A4;
+                
+                // 自动方向：根据图片宽高比决定方向
+                if (options.orientation === 'auto' && this.state.imageFiles.size > 0) {
+                    // 简单起见，使用第一张图片的方向
+                    const firstFile = this.state.imageFiles.values().next().value;
+                    if (firstFile) {
+                        return new Promise((resolve) => {
+                            const img = new Image();
+                            img.onload = () => {
+                                const isLandscape = img.width > img.height;
+                                resolve(isLandscape ? [dims[1], dims[0]] : dims);
+                            };
+                            img.src = firstFile.objectUrl;
+                        });
+                    }
+                }
+                
+                return options.orientation === 'landscape' ? [dims[1], dims[0]] : dims;
+            }
+
+            downloadPdf(bytes) {
+                const blob = new Blob([bytes], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `漫画_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+        }
+    </script>
+</body>
+</html>
